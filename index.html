@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>포켓몬 실루엣 퀴즈</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0f0f1a;
+    --surface: #1a1a2e;
+    --surface2: #16213e;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.15);
+    --text: #f0f0ff;
+    --text2: #a0a0c0;
+    --text3: #606080;
+    --accent: #ffd700;
+    --correct: #2ecc71;
+    --wrong: #e74c3c;
+    --correct-bg: rgba(46,204,113,0.12);
+    --wrong-bg: rgba(231,76,60,0.12);
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 1.5rem 1rem 3rem;
+  }
+  header { width: 100%; max-width: 560px; margin-bottom: 1.5rem; }
+  .logo { display: flex; align-items: center; gap: 10px; margin-bottom: 1rem; }
+  .pokeball {
+    width: 36px; height: 36px; border-radius: 50%;
+    background: linear-gradient(180deg, #e74c3c 50%, #fff 50%);
+    border: 3px solid #333; position: relative; flex-shrink: 0;
+  }
+  .pokeball::after {
+    content: ''; position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%,-50%);
+    width: 10px; height: 10px; border-radius: 50%;
+    background: #fff; border: 2px solid #333;
+  }
+  .pokeball::before {
+    content: ''; position: absolute; top: calc(50% - 1.5px);
+    left: 0; right: 0; height: 3px; background: #333;
+  }
+  h1 { font-size: 22px; font-weight: 700; color: var(--accent); letter-spacing: -0.3px; }
+  h1 span { color: var(--text2); font-weight: 400; font-size: 14px; margin-left: 6px; }
+
+  .stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-bottom: 1rem; }
+  .stat { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; text-align: center; }
+  .stat-label { font-size: 11px; color: var(--text3); margin-bottom: 3px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .stat-val { font-size: 20px; font-weight: 700; color: var(--text); }
+  .stat-val.gold { color: var(--accent); }
+  .stat-val.green { color: var(--correct); }
+  .stat-val.red { color: var(--wrong); }
+
+  .section-label { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+  .gen-filter { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 1rem; width: 100%; max-width: 560px; }
+  .gen-btn {
+    padding: 5px 12px; border-radius: 999px;
+    border: 0.5px solid var(--border2);
+    background: transparent; color: var(--text2);
+    font-size: 12px; cursor: pointer; transition: all 0.15s;
+  }
+  .gen-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .gen-btn.active { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 600; }
+
+  .mode-toggle { display: flex; gap: 6px; margin-bottom: 1rem; width: 100%; max-width: 560px; }
+  .mode-btn {
+    flex: 1; padding: 9px; border-radius: var(--radius-sm);
+    border: 0.5px solid var(--border2); background: transparent;
+    color: var(--text2); font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.15s;
+  }
+  .mode-btn:hover { background: var(--surface); }
+  .mode-btn.active { background: var(--surface2); border-color: var(--accent); color: var(--accent); }
+
+  .card {
+    width: 100%; max-width: 560px;
+    background: var(--surface); border: 0.5px solid var(--border);
+    border-radius: var(--radius); padding: 1.75rem 1.5rem 1.5rem;
+  }
+  .progress-bar { width: 100%; height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; margin-bottom: 1.25rem; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), #4ecdc4); border-radius: 2px; transition: width 0.4s ease; width: 0%; }
+  .dex-num { font-size: 12px; color: var(--text3); text-align: center; margin-bottom: 4px; font-family: 'Courier New', monospace; }
+
+  .silhouette-wrap { display: flex; justify-content: center; align-items: center; min-height: 200px; margin-bottom: 1.25rem; position: relative; }
+  .poke-img {
+    width: 180px; height: 180px; object-fit: contain;
+    filter: brightness(0) invert(0.15);
+    transition: filter 0.6s ease, transform 0.3s ease;
+    image-rendering: pixelated;
+  }
+  .poke-img.revealed { filter: brightness(1) drop-shadow(0 0 16px rgba(255,215,0,0.4)); transform: scale(1.05); }
+  .poke-img.shake { animation: shake 0.4s ease; }
+  @keyframes shake {
+    0%,100%{transform:translateX(0)} 20%{transform:translateX(-6px)}
+    40%{transform:translateX(6px)} 60%{transform:translateX(-4px)} 80%{transform:translateX(4px)}
+  }
+
+  .loading-overlay {
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 12px; min-height: 200px;
+  }
+  .spinner {
+    width: 36px; height: 36px; border-radius: 50%;
+    border: 3px solid var(--border2); border-top-color: var(--accent);
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-text { font-size: 13px; color: var(--text3); }
+
+  .feedback {
+    text-align: center; font-size: 15px; font-weight: 600;
+    padding: 10px 16px; border-radius: var(--radius-sm);
+    margin-bottom: 1rem; min-height: 44px;
+    display: none; align-items: center; justify-content: center; gap: 6px;
+  }
+  .feedback.correct { background: var(--correct-bg); color: var(--correct); border: 0.5px solid rgba(46,204,113,0.3); display: flex; }
+  .feedback.wrong { background: var(--wrong-bg); color: var(--wrong); border: 0.5px solid rgba(231,76,60,0.3); display: flex; }
+
+  .hint { font-size: 13px; color: var(--text2); text-align: center; margin-bottom: 1rem; min-height: 20px; }
+  .hint strong { color: var(--accent); }
+
+  .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 1rem; }
+  .choice-btn {
+    padding: 12px 14px; border-radius: var(--radius-sm);
+    border: 0.5px solid var(--border2); background: var(--surface2);
+    color: var(--text); font-size: 14px; font-weight: 500;
+    cursor: pointer; text-align: center; transition: all 0.15s;
+  }
+  .choice-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); background: rgba(255,215,0,0.05); }
+  .choice-btn.correct { background: var(--correct-bg); border-color: var(--correct); color: var(--correct); }
+  .choice-btn.wrong { background: var(--wrong-bg); border-color: var(--wrong); color: var(--wrong); }
+  .choice-btn:disabled { cursor: default; opacity: 0.8; }
+
+  #type-area { display: none; }
+  .input-row { display: flex; gap: 8px; position: relative; margin-bottom: 1rem; }
+  #ac-wrap { position: relative; flex: 1; }
+  #ac-wrap input {
+    width: 100%; font-size: 15px; padding: 10px 14px;
+    border: 0.5px solid var(--border2); border-radius: var(--radius-sm);
+    background: var(--surface2); color: var(--text); outline: none; transition: border-color 0.15s;
+  }
+  #ac-wrap input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(255,215,0,0.1); }
+  #ac-wrap input::placeholder { color: var(--text3); }
+  .ac-list {
+    position: absolute; top: calc(100% + 4px); left: 0; right: 0;
+    background: var(--surface); border: 0.5px solid var(--border2);
+    border-radius: var(--radius-sm); z-index: 10; max-height: 180px; overflow-y: auto; display: none;
+  }
+  .ac-item { padding: 9px 14px; font-size: 14px; cursor: pointer; color: var(--text); transition: background 0.1s; }
+  .ac-item:hover, .ac-item.selected { background: rgba(255,215,0,0.08); color: var(--accent); }
+
+  .btn {
+    padding: 10px 18px; border-radius: var(--radius-sm);
+    border: 0.5px solid var(--border2); background: transparent;
+    color: var(--text2); font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.15s; white-space: nowrap;
+  }
+  .btn:hover { background: var(--surface2); color: var(--text); }
+  .btn:active { transform: scale(0.97); }
+  .btn-submit {
+    padding: 10px 20px; border-radius: var(--radius-sm);
+    border: 0.5px solid var(--accent); background: var(--accent);
+    color: #000; font-size: 14px; font-weight: 700; cursor: pointer; transition: all 0.15s; white-space: nowrap;
+  }
+  .btn-submit:hover { background: #ffe033; }
+  .btn-submit:active { transform: scale(0.97); }
+
+  .next-row { display: none; flex-direction: column; gap: 8px; align-items: stretch; margin-top: 0.5rem; }
+  .next-row-inner { display: flex; gap: 8px; }
+  .next-row-inner .btn { flex: 1; text-align: center; }
+  .btn-next {
+    width: 100%; padding: 12px; border-radius: var(--radius-sm);
+    border: none; background: var(--accent); color: #000;
+    font-size: 15px; font-weight: 700; cursor: pointer; transition: all 0.15s;
+  }
+  .btn-next:hover { background: #ffe033; }
+  .btn-next:active { transform: scale(0.98); }
+
+  .ac-list::-webkit-scrollbar { width: 4px; }
+  .ac-list::-webkit-scrollbar-track { background: transparent; }
+  .ac-list::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  @media (max-width: 480px) {
+    body { padding: 1rem 0.75rem 2rem; }
+    .card { padding: 1.25rem 1rem 1rem; }
+    .choice-btn { font-size: 13px; padding: 10px 8px; }
+    .poke-img { width: 150px; height: 150px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="pokeball"></div>
+    <h1>포켓몬 실루엣 퀴즈 <span>1025마리</span></h1>
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="stat-label">정답</div><div class="stat-val green" id="s-correct">0</div></div>
+    <div class="stat"><div class="stat-label">오답</div><div class="stat-val red" id="s-wrong">0</div></div>
+    <div class="stat"><div class="stat-label">연속 🔥</div><div class="stat-val gold" id="s-streak">0</div></div>
+  </div>
+</header>
+
+<div class="section-label" style="width:100%;max-width:560px;">세대 선택</div>
+<div class="gen-filter" id="gen-filter">
+  <button class="gen-btn active" data-gen="all">전체</button>
+  <button class="gen-btn" data-gen="1">1세대 (1~151)</button>
+  <button class="gen-btn" data-gen="2">2세대 (152~251)</button>
+  <button class="gen-btn" data-gen="3">3세대 (252~386)</button>
+  <button class="gen-btn" data-gen="4">4세대 (387~493)</button>
+  <button class="gen-btn" data-gen="5">5세대 (494~649)</button>
+  <button class="gen-btn" data-gen="6">6세대 (650~721)</button>
+  <button class="gen-btn" data-gen="7">7세대 (722~809)</button>
+  <button class="gen-btn" data-gen="8">8세대 (810~905)</button>
+  <button class="gen-btn" data-gen="9">9세대 (906~1025)</button>
+</div>
+
+<div class="mode-toggle">
+  <button class="mode-btn active" data-mode="choice">4지선다</button>
+  <button class="mode-btn" data-mode="type">직접 입력</button>
+</div>
+
+<div class="card">
+  <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+  <div class="dex-num" id="dex-num"></div>
+
+  <div id="main-area">
+    <div class="loading-overlay" id="init-loading">
+      <div class="spinner"></div>
+      <div class="loading-text">포켓몬 이름 데이터 로딩 중... (최초 1회)</div>
+    </div>
+  </div>
+
+  <div id="game-area" style="display:none;">
+    <div class="silhouette-wrap">
+      <img class="poke-img" id="poke-img" src="" alt="포켓몬 실루엣" />
+    </div>
+    <div class="hint" id="hint-text"></div>
+    <div class="feedback" id="feedback"></div>
+    <div class="choices" id="choice-area"></div>
+    <div id="type-area">
+      <div class="input-row">
+        <div id="ac-wrap">
+          <input type="text" id="name-input" placeholder="포켓몬 이름을 입력하세요..." autocomplete="off" />
+          <div class="ac-list" id="ac-list"></div>
+        </div>
+        <button class="btn-submit" id="submit-btn">확인</button>
+      </div>
+    </div>
+    <div class="next-row" id="next-row">
+      <div class="next-row-inner">
+        <button class="btn" id="hint-btn">💡 힌트</button>
+        <button class="btn" id="skip-btn">건너뛰기</button>
+      </div>
+      <button class="btn-next" id="next-btn">다음 포켓몬 →</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// 세대별 도감번호 범위
+const GEN_RANGES = [
+  [1,151],[152,251],[252,386],[387,493],[494,649],
+  [650,721],[722,809],[810,905],[906,1025]
+];
+
+// 캐시: id -> 한국어 이름
+const nameCache = {};
+// 전체 로드된 풀
+let allPokemon = []; // [{id, name}]
+let pool = [];
+let currentPokemon = null;
+let correct = 0, wrong = 0, streak = 0;
+let answered = false;
+let hintLevel = 0;
+let selectedGen = 'all';
+let mode = 'choice';
+let acIndex = -1;
+let sessionCount = 0;
+
+const API = 'https://pokeapi.co/api/v2';
+
+// PokeAPI에서 한국어 이름 가져오기
+async function fetchKoreanName(id) {
+  if (nameCache[id]) return nameCache[id];
+  try {
+    const res = await fetch(`${API}/pokemon-species/${id}`);
+    const data = await res.json();
+    const koName = data.names.find(n => n.language.name === 'ko');
+    const name = koName ? koName.name : data.name;
+    nameCache[id] = name;
+    return name;
+  } catch(e) {
+    return null;
+  }
+}
+
+// 배치로 여러 포켓몬 이름 로드
+async function loadNamesBatch(ids) {
+  const results = await Promise.allSettled(ids.map(id => fetchKoreanName(id)));
+  const loaded = [];
+  results.forEach((r, i) => {
+    if (r.status === 'fulfilled' && r.value) {
+      loaded.push({ id: ids[i], name: r.value });
+    }
+  });
+  return loaded;
+}
+
+// 초기 로딩: 1세대(151마리) 먼저 로드해서 빠르게 시작
+async function initLoad() {
+  const initLoadingEl = document.getElementById('init-loading');
+  const gameArea = document.getElementById('game-area');
+
+  // 1세대 먼저 로드
+  const firstBatch = Array.from({length: 151}, (_, i) => i + 1);
+  const loaded = await loadNamesBatch(firstBatch);
+  allPokemon = loaded;
+
+  initLoadingEl.style.display = 'none';
+  gameArea.style.display = 'block';
+  loadNext();
+
+  // 백그라운드에서 나머지 세대 로드
+  loadRemainingInBackground();
+}
+
+async function loadRemainingInBackground() {
+  // 2세대부터 9세대까지 순서대로 로드 (각 50마리씩 배치)
+  const remaining = Array.from({length: 1025 - 151}, (_, i) => i + 152);
+  const BATCH = 50;
+  for (let i = 0; i < remaining.length; i += BATCH) {
+    const batch = remaining.slice(i, i + BATCH);
+    const loaded = await loadNamesBatch(batch);
+    allPokemon.push(...loaded);
+    allPokemon.sort((a, b) => a.id - b.id);
+    // 현재 선택된 세대 풀 업데이트
+    // (게임 중에는 영향 없음, 다음 문제부터 반영)
+  }
+}
+
+function getGenRange(gen) {
+  if (gen === 'all') return [1, 1025];
+  return GEN_RANGES[parseInt(gen) - 1];
+}
+
+function buildPool() {
+  const [min, max] = getGenRange(selectedGen);
+  pool = allPokemon.filter(p => p.id >= min && p.id <= max);
+  if (pool.length === 0) pool = allPokemon; // 아직 로드 안됐으면 전체에서
+}
+
+function shuffle(arr) { return [...arr].sort(() => Math.random() - 0.5); }
+
+function imgUrl(id) {
+  return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png`;
+}
+
+function getWrongChoices(cur) {
+  const others = pool.filter(p => p.id !== cur.id);
+  return shuffle(others).slice(0, 3);
+}
+
+async function loadNext() {
+  buildPool();
+  answered = false;
+  hintLevel = 0;
+
+  const feedback = document.getElementById('feedback');
+  feedback.className = 'feedback';
+  document.getElementById('next-row').style.display = 'none';
+  document.getElementById('name-input').value = '';
+  document.getElementById('ac-list').style.display = 'none';
+  document.getElementById('hint-btn').style.display = '';
+  acIndex = -1;
+
+  currentPokemon = pool[Math.floor(Math.random() * pool.length)];
+  const img = document.getElementById('poke-img');
+  img.classList.remove('revealed', 'shake');
+  img.src = imgUrl(currentPokemon.id);
+  document.getElementById('dex-num').textContent = `#${String(currentPokemon.id).padStart(3, '0')}`;
+  document.getElementById('hint-text').textContent = '';
+
+  if (mode === 'choice') {
+    document.getElementById('type-area').style.display = 'none';
+    const ca = document.getElementById('choice-area');
+    ca.style.display = 'grid';
+    const choices = shuffle([currentPokemon, ...getWrongChoices(currentPokemon)]);
+    ca.innerHTML = '';
+    choices.forEach(p => {
+      const b = document.createElement('button');
+      b.className = 'choice-btn';
+      b.textContent = p.name;
+      b.addEventListener('click', () => handleChoice(b, p.id === currentPokemon.id));
+      ca.appendChild(b);
+    });
+  } else {
+    document.getElementById('choice-area').style.display = 'none';
+    document.getElementById('type-area').style.display = 'block';
+    setTimeout(() => document.getElementById('name-input').focus(), 50);
+  }
+}
+
+function handleCorrect() {
+  correct++; streak++; sessionCount++;
+  document.getElementById('s-correct').textContent = correct;
+  document.getElementById('s-streak').textContent = streak;
+  document.getElementById('progress-fill').style.width = Math.min((sessionCount % 10) * 10, 100) + '%';
+  document.getElementById('poke-img').classList.add('revealed');
+  showFeedback('✅ 정답! ' + currentPokemon.name, 'correct');
+  document.getElementById('next-row').style.display = 'flex';
+  document.getElementById('hint-btn').style.display = 'none';
+  document.getElementById('hint-text').innerHTML = `<strong>${currentPokemon.name}</strong> (#${String(currentPokemon.id).padStart(3,'0')})`;
+}
+
+function handleWrong() {
+  wrong++; streak = 0; sessionCount++;
+  document.getElementById('s-wrong').textContent = wrong;
+  document.getElementById('s-streak').textContent = streak;
+  document.getElementById('progress-fill').style.width = Math.min((sessionCount % 10) * 10, 100) + '%';
+  const img = document.getElementById('poke-img');
+  img.classList.add('revealed', 'shake');
+  setTimeout(() => img.classList.remove('shake'), 500);
+  showFeedback('❌ 오답! 정답은 "' + currentPokemon.name + '"', 'wrong');
+  document.getElementById('next-row').style.display = 'flex';
+  document.getElementById('hint-btn').style.display = 'none';
+  document.getElementById('hint-text').innerHTML = `정답: <strong>${currentPokemon.name}</strong> (#${String(currentPokemon.id).padStart(3,'0')})`;
+}
+
+function showFeedback(msg, type) {
+  const f = document.getElementById('feedback');
+  f.textContent = msg;
+  f.className = 'feedback ' + type;
+}
+
+function handleChoice(btn, isCorrect) {
+  if (answered) return;
+  answered = true;
+  document.querySelectorAll('.choice-btn').forEach(b => b.disabled = true);
+  if (isCorrect) {
+    btn.classList.add('correct');
+    handleCorrect();
+  } else {
+    btn.classList.add('wrong');
+    document.querySelectorAll('.choice-btn').forEach(b => {
+      if (b.textContent === currentPokemon.name) b.classList.add('correct');
+    });
+    handleWrong();
+  }
+}
+
+document.getElementById('submit-btn').addEventListener('click', () => {
+  if (answered) return;
+  const val = document.getElementById('name-input').value.trim();
+  if (!val) return;
+  answered = true;
+  document.getElementById('ac-list').style.display = 'none';
+  if (val === currentPokemon.name) handleCorrect();
+  else handleWrong();
+});
+
+document.getElementById('name-input').addEventListener('keydown', e => {
+  const items = document.getElementById('ac-list').querySelectorAll('.ac-item');
+  if (e.key === 'ArrowDown') { acIndex = Math.min(acIndex+1, items.length-1); updateAcSel(items); e.preventDefault(); }
+  else if (e.key === 'ArrowUp') { acIndex = Math.max(acIndex-1, 0); updateAcSel(items); e.preventDefault(); }
+  else if (e.key === 'Enter') {
+    if (acIndex >= 0 && items[acIndex]) { document.getElementById('name-input').value = items[acIndex].textContent; document.getElementById('ac-list').style.display = 'none'; acIndex = -1; }
+    else document.getElementById('submit-btn').click();
+  }
+});
+
+function updateAcSel(items) { items.forEach((it,i) => it.classList.toggle('selected', i === acIndex)); }
+
+document.getElementById('name-input').addEventListener('input', () => {
+  const q = document.getElementById('name-input').value.trim().toLowerCase();
+  if (!q) { document.getElementById('ac-list').style.display = 'none'; return; }
+  const matches = allPokemon.filter(p => p.name.toLowerCase().includes(q)).slice(0, 8);
+  if (!matches.length) { document.getElementById('ac-list').style.display = 'none'; return; }
+  const ac = document.getElementById('ac-list');
+  ac.innerHTML = '';
+  matches.forEach(p => {
+    const d = document.createElement('div');
+    d.className = 'ac-item';
+    d.textContent = p.name;
+    d.addEventListener('mousedown', ev => { ev.preventDefault(); document.getElementById('name-input').value = p.name; ac.style.display = 'none'; });
+    ac.appendChild(d);
+  });
+  ac.style.display = 'block';
+  acIndex = -1;
+});
+
+document.addEventListener('click', e => {
+  if (!document.getElementById('ac-wrap').contains(e.target)) document.getElementById('ac-list').style.display = 'none';
+});
+
+document.getElementById('next-btn').addEventListener('click', loadNext);
+document.getElementById('skip-btn').addEventListener('click', loadNext);
+
+document.getElementById('hint-btn').addEventListener('click', () => {
+  if (answered) return;
+  hintLevel++;
+  const n = currentPokemon.name;
+  const ht = document.getElementById('hint-text');
+  if (hintLevel === 1) ht.innerHTML = `글자 수: <strong>${n.length}글자</strong>`;
+  else if (hintLevel === 2) ht.innerHTML = `첫 글자: <strong>${n[0]}${'_'.repeat(n.length-1)}</strong>`;
+  else ht.innerHTML = `힌트: <strong>${n.split('').map((c,i) => i%2===0?c:'_').join('')}</strong>`;
+});
+
+document.getElementById('gen-filter').addEventListener('click', e => {
+  const btn = e.target.closest('.gen-btn');
+  if (!btn) return;
+  // 2~9세대인데 아직 로드 안됐으면 안내
+  const gen = btn.dataset.gen;
+  if (gen !== 'all' && parseInt(gen) > 1) {
+    const [min, max] = GEN_RANGES[parseInt(gen)-1];
+    const loaded = allPokemon.filter(p => p.id >= min && p.id <= max);
+    if (loaded.length === 0) {
+      alert(`${gen}세대 데이터를 백그라운드 로딩 중입니다. 잠시 후 다시 시도해주세요.`);
+      return;
+    }
+  }
+  document.querySelectorAll('.gen-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  selectedGen = gen;
+  loadNext();
+});
+
+document.querySelectorAll('.mode-btn').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('.mode-btn').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    mode = b.dataset.mode;
+    loadNext();
+  });
+});
+
+// 시작
+initLoad();
+</script>
+</body>
+</html>
